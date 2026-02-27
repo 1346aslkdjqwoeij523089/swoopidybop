@@ -1,9 +1,9 @@
 import os
 import asyncio
 from flask import Flask
-import discord
-from discord import app_commands, Embed, Color
-from discord.ext import commands
+import nextcord
+from nextcord import slash_command, SlashOption, Embed, Color
+from nextcord.ext import commands
 import threading
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from datetime import datetime, timedelta
@@ -32,12 +32,14 @@ flask_thread = threading.Thread(target=run_flask, daemon=True)
 flask_thread.start()
 
 # Discord Bot Setup
-intents = discord.Intents.default()
+intents = nextcord.Intents.default()
 intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
-tree = bot.tree
 scheduler = AsyncIOScheduler()
+
+# Your server's guild ID
+GUILD_ID = 1476405945067245759
 
 # Store scheduled jobs
 scheduled_jobs = {}
@@ -46,17 +48,10 @@ scheduled_jobs = {}
 async def on_ready():
     print(f'Bot is logged in as {bot.user}')
     
-    # Sync commands with Discord
-    try:
-        tree.copy_global_to(guild=None)
-        await tree.sync()
-        print("Commands synced successfully")
-    except Exception as e:
-        print(f"Error syncing commands: {e}")
-    
     # Start the scheduler
     scheduler.start()
     print("Scheduler started")
+    print("Slash commands should be available now!")
 
 def parse_hex_color(hex_code: str):
     """Parse hex color string to Discord Color"""
@@ -86,15 +81,15 @@ async def send_scheduled_embed(job_id, channel_id, color, image1, text2, image3)
     if job_id in scheduled_jobs:
         del scheduled_jobs[job_id]
 
-@tree.command(name="sendembed", description="Send a custom embed message")
+@slash_command(name="sendembed", description="Send a custom embed message", guild_ids=[GUILD_ID])
 async def sendembed(
-    interaction: discord.Interaction,
-    sidebar_color: str,
-    image_embed_1: str = None,
-    text_embed_2: str = None,
-    image_embed_3: str = None,
-    channel: discord.TextChannel = None,
-    time: str = None
+    interaction: nextcord.Interaction,
+    sidebar_color: str = SlashOption(description="Hex color code (e.g., #FF5733)", required=True),
+    image_embed_1: str = SlashOption(description="Image URL for main embed", required=False),
+    text_embed_2: str = SlashOption(description="Text content for embed", required=False),
+    image_embed_3: str = SlashOption(description="Thumbnail image URL", required=False),
+    channel: nextcord.TextChannel = SlashOption(description="Target channel", required=False),
+    time: str = SlashOption(description="Time to send (HH:MM:SS or YYYY-MM-DD HH:MM:SS)", required=False)
 ):
     """Send a custom embed with optional scheduled time"""
     
